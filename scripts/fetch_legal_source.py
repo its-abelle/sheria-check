@@ -4,9 +4,11 @@ import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
+from http.client import HTTPMessage
+from io import BufferedIOBase
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ALLOWED_HOSTS = {'new.kenyalaw.org', 'kenyalaw.org', 'www.kenyalaw.org', 'www.parliament.go.ke'}
 
@@ -16,11 +18,26 @@ def check_url(value: str) -> None:
         raise ValueError('Use an approved official HTTPS document URL without credentials or query parameters')
 
 
+class OfficialSourceRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: BufferedIOBase,
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> Request | None:
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def download(url: str, output: Path, permission_reference: str) -> dict:
     check_url(url)
     if not permission_reference.strip() or len(permission_reference) > 200:
         raise ValueError('Record a valid source-access permission reference before fetching')
-    with urlopen(url, timeout=30) as response:
+    opener = build_opener(OfficialSourceRedirectHandler())
+    with opener.open(url, timeout=30) as response:
         final_url = response.geturl()
         check_url(final_url)
         body = response.read(20_000_001)

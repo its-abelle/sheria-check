@@ -1,5 +1,6 @@
 """Data-tool regression tests; fixtures are synthetic and never production content."""
 import tempfile
+from email.message import Message
 from io import BytesIO
 import json
 import fetch_legal_source
@@ -9,6 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
+from urllib.request import HTTPSHandler
+from urllib.response import addinfourl
 import import_akn
 import prepare_legal_content
 from traffic_snapshot import parse_snapshot, normalise_space
@@ -108,10 +111,36 @@ TEST ending.
 
 
     def test_fetch_requires_permission_before_network_access(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(fetch_legal_source, 'urlopen') as request:
+        with tempfile.TemporaryDirectory() as directory, patch.object(HTTPSHandler, 'https_open') as request:
             with self.assertRaisesRegex(ValueError, 'permission reference'):
                 fetch_legal_source.download('https://new.kenyalaw.org/source.pdf', Path(directory) / 'source.pdf', '')
             request.assert_not_called()
+
+    def test_redirects_are_checked_before_the_next_request(self) -> None:
+        source = 'https://new.kenyalaw.org/source.pdf'
+        allowed = 'https://new.kenyalaw.org/version.pdf'
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'source.pdf'
+            for blocked_url in (
+                'https://example.org/source.pdf',
+                'http://new.kenyalaw.org/source.pdf',
+                'https://new.kenyalaw.org/source.pdf?download=1',
+            ):
+                with self.subTest(blocked_url=blocked_url):
+                    headers = Message()
+                    headers['Location'] = '/version.pdf'
+                    first = addinfourl(BytesIO(), headers, source, 302)
+                    first.msg = 'Found'
+                    headers = Message()
+                    headers['Location'] = blocked_url
+                    second = addinfourl(BytesIO(), headers, allowed, 302)
+                    second.msg = 'Found'
+                    with patch.object(HTTPSHandler, 'https_open', side_effect=[first, second]) as request:
+                        with self.assertRaisesRegex(ValueError, 'approved official HTTPS'):
+                            fetch_legal_source.download(source, output, 'TEST ONLY')
+                    self.assertEqual([call.args[0].full_url for call in request.call_args_list], [source, allowed])
+                    self.assertFalse(output.exists())
+                    self.assertFalse(output.with_suffix('.pdf.provenance.json').exists())
 
     def test_source_provenance_is_saved_and_challenges_are_rejected(self):
         class Response(BytesIO):
@@ -120,14 +149,16 @@ TEST ending.
                 return 'https://new.kenyalaw.org/source.pdf'
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'source.pdf'
-            with patch.object(fetch_legal_source, 'urlopen', return_value=Response(b'%PDF-synthetic-fixture')):
+            with patch.object(fetch_legal_source, 'build_opener') as build_opener:
+                build_opener.return_value.open.return_value = Response(b'%PDF-synthetic-fixture')
                 fetch_legal_source.download('https://new.kenyalaw.org/source.pdf', output, 'TEST ONLY permission reference')
             evidence = json.loads(output.with_suffix('.pdf.provenance.json').read_text())
             self.assertEqual(evidence['legal_verification'], 'not_performed')
             self.assertEqual(evidence['permission_reference'], 'TEST ONLY permission reference')
             challenge = Response(b'<html>Verification required</html>')
             challenge.headers = {'Content-Type': 'text/html'}
-            with patch.object(fetch_legal_source, 'urlopen', return_value=challenge):
+            with patch.object(fetch_legal_source, 'build_opener') as build_opener:
+                build_opener.return_value.open.return_value = challenge
                 with self.assertRaisesRegex(ValueError, 'challenge'):
                     fetch_legal_source.download('https://new.kenyalaw.org/source.pdf', Path(directory) / 'challenge.pdf', 'TEST ONLY')
             self.assertFalse((Path(directory) / 'challenge.pdf').exists())
