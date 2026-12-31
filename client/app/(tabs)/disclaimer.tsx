@@ -1,7 +1,11 @@
 import { Text } from "react-native";
 import { Page } from "../../src/components/Page";
+import { useResource } from "../../src/hooks/useResource";
+import { getSourceCheck } from "../../src/services/api";
 import { en } from "../../src/i18n/en";
 export default function DisclaimerScreen(): React.JSX.Element {
+  const check = useResource("source-check", getSourceCheck);
+  const checkedAt = check.data?.checked_at;
   return (
     <Page>
       <Text
@@ -20,19 +24,25 @@ export default function DisclaimerScreen(): React.JSX.Element {
         Sources and limits
       </Text>
       <Text className="text-base leading-8 text-gray-700">
-        We publish source-verified provisions from Kenyan legislation and
-        references to public judgments. Coverage is selective. Source versions
-        and verification dates do not guarantee that no later amendments or
-        court decisions exist. Always check the official text.
+        Sheria Check covers selected Kenyan traffic offenses. Each one is
+        checked against the official source by a lawyer before it is
+        published. Coverage is selective, and source versions and check dates
+        do not guarantee that no later amendments or court decisions exist.
+        Always check the official text.
       </Text>
+      {checkedAt && (
+        <Text className="text-base leading-8 text-gray-700">
+          {`Sources last checked: ${new Date(checkedAt).toLocaleDateString("en-KE")}.`}
+        </Text>
+      )}
       <Text
         accessibilityRole="header"
         className="text-xl font-semibold text-primary-900"
       >
-        Penalties and proceedings
+        Penalties
       </Text>
       <Text className="text-base leading-8 text-gray-700">
-        {en.penaltyNotice} A judgment concerns its own facts and legal context.
+        {en.penaltyNotice}
       </Text>
       <Text
         accessibilityRole="header"
@@ -41,11 +51,9 @@ export default function DisclaimerScreen(): React.JSX.Element {
         Privacy
       </Text>
       <Text className="text-base leading-8 text-gray-700">
-        No account is required. We do not retain your searches, IP address or
-        personal case history in application logs. The hosting service processes
-        network connections to serve requests; its configuration must follow the
-        published privacy policy. Do not enter names or identifying case
-        details. Internet access is required.
+        No account is required. Search happens on your phone, so what you type
+        is not sent to us. The hosting service processes network connections
+        to serve the app. Internet access is required.
       </Text>
       <Text
         accessibilityRole="header"

@@ -1,8 +1,9 @@
 import { Link } from "expo-router";
-import { View, Text, Pressable } from "react-native";
-import type { Offense } from "../types";
+import { Text, Pressable } from "react-native";
+import { formatShillings } from "./FineSummary";
+import type { OffenseSummary } from "../types";
 interface OffenseCardProps {
-  offense: Offense;
+  offense: OffenseSummary;
 }
 export function OffenseCard({ offense }: OffenseCardProps): React.JSX.Element {
   return (
@@ -12,17 +13,17 @@ export function OffenseCard({ offense }: OffenseCardProps): React.JSX.Element {
     >
       <Pressable
         accessibilityRole="link"
-        className="gap-2 border-b border-primary-100 py-4 active:bg-primary-50"
+        className="min-h-12 gap-1 border-b border-primary-100 py-4 active:bg-primary-50"
       >
         <Text className="text-lg font-semibold text-primary-900">
           {offense.name} →
         </Text>
         <Text className="text-sm text-primary-700">{offense.citation}</Text>
-        <View>
-          <Text className="text-sm leading-6 text-gray-700">
-            Read the offense and statutory penalty wording.
+        {offense.instant_fine_kes !== null && (
+          <Text className="text-sm font-semibold text-primary-800">
+            {`Fine set in law: ${formatShillings(offense.instant_fine_kes)}`}
           </Text>
-        </View>
+        )}
       </Pressable>
     </Link>
   );
