@@ -68,9 +68,29 @@ export const offenseSchema = z
     category: id.max(80),
     defining_provision_id: id,
     penalty_provision_id: id,
+    instant_fine_kes: z
+      .number()
+      .int()
+      .positive()
+      .max(1_000_000)
+      .nullable()
+      .default(null),
+    instant_fine_provision_id: id.nullable().default(null),
     verified_at: verifiedAt,
   })
-  .strict();
+  .strict()
+  .refine(
+    (record: {
+      instant_fine_kes: number | null;
+      instant_fine_provision_id: string | null;
+    }): boolean =>
+      (record.instant_fine_kes === null) ===
+      (record.instant_fine_provision_id === null),
+    {
+      message: "An instant-fine amount requires its schedule provision",
+      path: ["instant_fine_provision_id"],
+    },
+  );
 export const judgmentSchema = z
   .object({
     id,
