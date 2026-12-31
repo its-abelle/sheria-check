@@ -1,15 +1,15 @@
-import { Platform } from "react-native";
 import type {
+  ContentIndex,
   Offense,
-  OffenseCategory,
-  ApiStatus,
-  ApiResponse,
+  OffenseSummary,
+  SourceCheck,
 } from "../types";
 
-const configured = process.env.EXPO_PUBLIC_API_URL;
-const BASE_URL =
-  configured ||
-  (Platform.OS === "web" ? "/api/v1" : "http://localhost:4000/api/v1");
+/** Approved content is deployed as static files next to the app (same origin on web). */
+export const CONTENT_BASE = process.env.EXPO_PUBLIC_CONTENT_URL || "/content";
+const SAFE_ID = /^[a-z0-9][a-z0-9._-]*$/;
+const NOT_FOUND = "This published record could not be found.";
+const UNEXPECTED = "The service returned an unexpected response.";
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -20,17 +20,18 @@ export class ApiError extends Error {
   }
 }
 /** Abort on unmount and after 15 seconds. Never persist queries or responses. */
-export async function fetchJSON<T>(
+export async function fetchStatic<T>(
   path: string,
+  isValid: (body: unknown) => body is T,
   signal?: AbortSignal,
-): Promise<ApiResponse<T>> {
+): Promise<T> {
   const controller = new AbortController();
   const abort = (): void => controller.abort();
   if (signal?.aborted) controller.abort();
   signal?.addEventListener("abort", abort);
   const timeout = setTimeout(abort, 15000);
   try {
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await fetch(`${CONTENT_BASE}${path}`, {
       signal: controller.signal,
       credentials: "omit",
       cache: "no-store",
@@ -39,18 +40,19 @@ export async function fetchJSON<T>(
     if (!response.ok)
       throw new ApiError(
         response.status === 404
-          ? "This published record could not be found."
-          : response.status === 400
-            ? "Check your search terms and try again."
-            : response.status === 429
-              ? "Too many requests. Please wait a minute and try again."
-              : "The service is temporarily unavailable. Please try again.",
+          ? NOT_FOUND
+          : "The service is temporarily unavailable. Please try again.",
         response.status,
       );
-    const body: unknown = await response.json();
-    if (!body || typeof body !== "object" || !("data" in body))
-      throw new ApiError("The service returned an unexpected response.", 502);
-    return body as ApiResponse<T>;
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      // A missing file can be answered with the app's HTML page.
+      throw new ApiError(UNEXPECTED, 502);
+    }
+    if (!isValid(body)) throw new ApiError(UNEXPECTED, 502);
+    return body;
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error instanceof ApiError) throw error;
@@ -63,53 +65,59 @@ export async function fetchJSON<T>(
     signal?.removeEventListener("abort", abort);
   }
 }
-export async function searchOffenses(
-  query: string,
-  cursor?: string,
-  limit = 20,
-  signal?: AbortSignal,
-): Promise<{ data: Offense[]; nextCursor: string | null; total: number }> {
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
-  if (cursor) params.set("cursor", cursor);
-  const result = await fetchJSON<Offense[]>(
-    `/offenses/search?${params}`,
-    signal,
-  );
-  if (!Array.isArray(result.data) || !result.pagination)
-    throw new ApiError("The service returned an unexpected response.", 502);
-  return {
-    data: result.data,
-    nextCursor: result.pagination.has_more
-      ? String(result.pagination.cursor)
-      : null,
-    total: result.pagination.total ?? 0,
-  };
+function isObject(body: unknown): body is Record<string, unknown> {
+  return typeof body === "object" && body !== null && !Array.isArray(body);
 }
-export async function getCategories(
-  signal?: AbortSignal,
-): Promise<OffenseCategory[]> {
-  return (await fetchJSON<OffenseCategory[]>("/offenses/categories", signal))
-    .data;
-}
-export async function getOffensesByCategory(
-  category: string,
-  signal?: AbortSignal,
-): Promise<Offense[]> {
+function isSummary(body: unknown): body is OffenseSummary {
   return (
-    await fetchJSON<Offense[]>(
-      `/offenses?category=${encodeURIComponent(category)}`,
-      signal,
-    )
-  ).data;
+    isObject(body) &&
+    typeof body.id === "string" &&
+    typeof body.name === "string" &&
+    Array.isArray(body.aliases) &&
+    typeof body.citation === "string"
+  );
+}
+function isIndex(body: unknown): body is ContentIndex {
+  return (
+    isObject(body) &&
+    Array.isArray(body.offenses) &&
+    body.offenses.every(isSummary)
+  );
+}
+function isOffense(body: unknown): body is Offense {
+  return (
+    isObject(body) &&
+    typeof body.id === "string" &&
+    typeof body.name === "string" &&
+    typeof body.penalty_text === "string"
+  );
+}
+function isSourceCheck(body: unknown): body is SourceCheck {
+  return (
+    isObject(body) &&
+    (body.checked_at === null || typeof body.checked_at === "string")
+  );
+}
+export async function getContentIndex(
+  signal?: AbortSignal,
+): Promise<ContentIndex> {
+  return fetchStatic("/index.json", isIndex, signal);
 }
 export async function getOffenseById(
   id: string,
   signal?: AbortSignal,
 ): Promise<Offense> {
-  return (
-    await fetchJSON<Offense>(`/offenses/${encodeURIComponent(id)}`, signal)
-  ).data;
+  if (!SAFE_ID.test(id)) throw new ApiError(NOT_FOUND, 404);
+  return fetchStatic(`/offenses/${id}.json`, isOffense, signal);
 }
-export async function getStatus(signal?: AbortSignal): Promise<ApiStatus> {
-  return (await fetchJSON<ApiStatus>("/status", signal)).data;
+export async function getSourceCheck(
+  signal?: AbortSignal,
+): Promise<SourceCheck> {
+  try {
+    return await fetchStatic("/source-check.json", isSourceCheck, signal);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404)
+      return { checked_at: null };
+    throw error;
+  }
 }
