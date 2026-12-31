@@ -2,21 +2,28 @@
 
 ## Product boundaries
 
-Kenyan legal information for everyone, online, English first. Motorists remain one audience. Public pages present approved original source text and curated judgment references; they do not diagnose crimes, determine guilt, calculate a personal amount owed, predict sentencing or provide individualized legal advice.
+Kenyan traffic-offense information for motorists, online, English first. Public pages present approved original source text and, where the Traffic (Minor Offences) Rules fix one, the reviewed instant-fine amount with its schedule provision. They do not diagnose crimes, determine guilt, calculate a personal amount owed, predict sentencing, tell drivers how to deal with an officer or provide individualized legal advice. The law library, rights topics and judgment references remain in the content core but are not in the public app.
 
 The Constitution anchors rights; offense definitions and penalty provisions are linked from the appropriate Acts/regulations. Bail/bond is distinct from a fine. Judgment links do not imply similar outcomes or current precedential status. The persistent legal-information notice appears across every screen.
 
 ## System
 
-Expo Router serves the shared web/Android/iOS interface. Web exports as a client-rendered SPA so published records and deep links do not require rebuilding static routes. An Nginx proxy serves web assets and forwards `/api/v1` and `/admin` to Express. PostgreSQL holds source versions, provisions, offenses and judgment references.
+```
+official sources ─(weekly watch)─► PR for legal review
+private content core (Express + PostgreSQL, /admin) ─ publish ─► export:content
+   ─► client/public/content/{index.json, offenses/<id>.json, source-check.json}
+   ─► Vercel: Expo web export (PWA) + content files on the CDN
+```
 
-There is no Redis dependency, service worker, bundled legal snapshot, persistent query store, chatbot, motorist authentication or reporting API. API GETs require connectivity and use cancellation, a 15-second timeout, no-store responses and explicit retry controls. Public library/provision/offense lists have clear empty states.
+The public app is a client-rendered Expo web SPA on Vercel. `client/src/services/api.ts` is its only data layer: it reads `index.json` (search and common-stop list, with `common_rank` from `server/data/common-offenses.json`) and per-offense detail files. Search runs on the device. Moving to a live API later changes only that layer. The Express API below stays the private review/publication core; its Nginx/Droplet deployment is optional.
+
+There is no Redis dependency, service worker, offline store, persistent query store, chatbot, motorist authentication or reporting API. Content requests require connectivity and use cancellation, a 15-second timeout, no-store requests and explicit retry controls. A missing file is reported as "could not be found", never parsed as the app's HTML page.
 
 ## Data and publication
 
 - `legal_instruments`: immutable version identity, official URL, retrieval/verification dates, rights basis, draft/publication state.
 - `legal_provisions`: original wording, heading/number, instrument reference, rights topic tags, official anchor, verification date and publication state. New versions use new IDs.
-- `offenses`: public display name/aliases/category and links to defining and penalty provisions. Historical scraper fields remain private for migration compatibility and are excluded from the public view.
+- `offenses`: public display name/aliases/category, links to defining and penalty provisions, and an optional reviewed `instant_fine_kes` that must be paired with its `instant_fine_provision_id` (migration 003). The public view hides an offense whose fine provision is unpublished. Historical scraper fields remain private for migration compatibility and are excluded from the public view.
 - `judgment_references` and `offense_judgments`: original citation, court, decision date, official link and verification/publication state. No generated summaries or findings about precedent.
 - `content_history`: import snapshots and publication actions. Revisions remain available for audit.
 - `_migrations`: applied SQL files, serialized with a database advisory lock. Startup finishes migrations before accepting requests.

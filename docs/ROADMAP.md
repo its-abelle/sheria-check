@@ -1,5 +1,12 @@
 # Sheria Check roadmap
 
+## Motorist PWA (in progress, from 31 December 2026)
+
+- Scope narrowed to motorist traffic-offense lookup; PWA on Vercel; online-only release one. Design: `docs/superpowers/specs/2026-12-30-motorist-pwa-design.md`.
+- Implemented: instant-fine data model and publish gate, static content export, on-device search, motorist screens, PWA manifest/icons, Vercel config, weekly source watch.
+- Owner/lawyer track before launch: confirm the common-offense list (`server/data/common-offenses.json`); obtain and review the Traffic (Minor Offences) Rules schedule and amendments; publish the first 20–40 offenses; send the Kenya Law access request so the watch can be enabled; choose a domain.
+- Later: offline mode; optional traffic-stop rights card (only with approved provisions); native store builds; the law-and-judgments API platform as a separate project.
+
 ## Implemented in the legal-information expansion
 
 - Shared online-only Expo web/Android/iOS interface: offenses, laws, provision reading, rights-topic references, sources and judgment links.
