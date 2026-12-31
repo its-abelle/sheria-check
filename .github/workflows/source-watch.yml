@@ -1,0 +1,61 @@
+name: Source watch
+# Checks permitted official sources weekly. It only proposes changes for legal review;
+# it never imports, exports or publishes content.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: source-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check sources
+        id: check
+        run: |
+          set +e
+          python3 scripts/watch_sources.py --workdir "$RUNNER_TEMP/watch"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Propose a reviewed update
+        if: steps.check.outputs.code == '0' || steps.check.outputs.code == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$CODE" = "3" ]; then
+            branch="source-watch/change-$(date -u +%Y%m%d)"
+            title="Source change detected — legal review required"
+            mkdir -p server/data/watch
+            find "$RUNNER_TEMP/watch" -maxdepth 1 -type f ! -name source-watch-report.json -exec cp {} server/data/watch/ \;
+          else
+            branch="source-watch/checked"
+            title="Update sources-checked date"
+          fi
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "Nothing to propose."
+            exit 0
+          fi
+          git checkout -B "$branch"
+          git add -A server/data/watch client/public/content/source-check.json 2>/dev/null || git add -A
+          git commit -m "chore(data): ${title}"
+          git push --force-with-lease origin "$branch"
+          {
+            echo "Automated source watch. Nothing here is published until the lawyer approves and the owner imports, publishes and exports it."
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/watch/source-watch-report.json"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          gh pr view "$branch" >/dev/null 2>&1 \
+            || gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+      - name: Fail on fetch errors
+        if: steps.check.outputs.code != '0' && steps.check.outputs.code != '3'
+        run: exit 1
