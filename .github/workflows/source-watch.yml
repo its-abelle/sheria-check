@@ -30,10 +30,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p server/data/watch
           if [ "$CODE" = "3" ]; then
             branch="source-watch/change-$(date -u +%Y%m%d)"
             title="Source change detected — legal review required"
-            mkdir -p server/data/watch
             find "$RUNNER_TEMP/watch" -maxdepth 1 -type f ! -name source-watch-report.json -exec cp {} server/data/watch/ \;
           else
             branch="source-watch/checked"
@@ -44,7 +44,7 @@ jobs:
             exit 0
           fi
           git checkout -B "$branch"
-          git add -A server/data/watch client/public/content/source-check.json 2>/dev/null || git add -A
+          git add -A server/data/watch client/public/content
           git commit -m "chore(data): ${title}"
           git push --force-with-lease origin "$branch"
           {
