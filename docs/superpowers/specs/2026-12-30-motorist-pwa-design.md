@@ -48,11 +48,11 @@ This is the first product on a reusable legal-content core. The owner's long-ter
 
 ## Approaches considered
 
-| | Approach | Trade-off |
-|---|---|---|
+|                | Approach                                                                                                                                            | Trade-off                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **A (chosen)** | The private server/database holds and approves content; each approved release is exported as static JSON files and deployed with the PWA on Vercel. | No live server for drivers: fast, cheap and handles any traffic. Each content change needs a redeploy of about 2 minutes, which suits content that changes a few times a year. |
-| B | Run the Express server on Vercel functions with hosted Postgres (Neon or Supabase). | Live admin publishing, but it costs money, has more parts that can fail, and cold starts can add seconds to the first request at the roadside. |
-| C | PWA on Vercel, server on Railway or Fly. | Like B but with two hosts. Only worth it with daily content edits. |
+| B              | Run the Express server on Vercel functions with hosted Postgres (Neon or Supabase).                                                                 | Live admin publishing, but it costs money, has more parts that can fail, and cold starts can add seconds to the first request at the roadside.                                 |
+| C              | PWA on Vercel, server on Railway or Fly.                                                                                                            | Like B but with two hosts. Only worth it with daily content edits.                                                                                                             |
 
 The user chose A, but rejected a hand-maintained content file. That is resolved by the automated source watch below. Live auto-publishing from sources was rejected because it bypasses lawyer review.
 
@@ -72,7 +72,7 @@ The user chose A, but rejected a hand-maintained content file. That is resolved 
 ```
 
 - **Content core**: the existing server, database, migrations, review UI (`/admin`) and publication rules, unchanged in purpose. It is not deployed publicly in release one.
-- **Export step** (new): a server script that reads only *published* records and writes versioned static JSON, for example `content/index.json` (offense list for search and the common list, plus `generated_at`, `sources_checked_at` and a content version) and `content/offenses/<id>.json` (full offense detail with provision text and sources). It fails if any record lacks verification, rights basis or sources. The output is committed so every deployed state is reviewable in Git.
+- **Export step** (new): a server script that reads only _published_ records and writes versioned static JSON, for example `content/index.json` (offense list for search and the common list, plus `generated_at`, `sources_checked_at` and a content version) and `content/offenses/<id>.json` (full offense detail with provision text and sources). It fails if any record lacks verification, rights basis or sources. The output is committed so every deployed state is reviewable in Git.
 - **Client**: `client/src/services/api.ts` remains the only data layer. Its functions (`searchOffenses`, `getOffenseById`, status) read the static files instead of `/api/v1`. Search runs on the device over the index. Screens do not know where data comes from, so a later switch to a live API changes only this layer.
 - **Hosting**: Vercel builds `expo export --platform web` and serves `client/dist` with an SPA fallback for direct links. No server functions and no environment secrets in the client.
 
