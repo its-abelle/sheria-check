@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Scale, BookOpen, Shield, Info } from "lucide-react-native";
+import { Scale, Info } from "lucide-react-native";
 export default function TabsLayout(): React.JSX.Element {
   return (
     <Tabs
@@ -13,29 +13,9 @@ export default function TabsLayout(): React.JSX.Element {
         name="index"
         options={{
           title: "Sheria Check",
-          tabBarLabel: "Offenses",
+          tabBarLabel: "Check",
           tabBarIcon: ({ color, size }): React.JSX.Element => (
             <Scale color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="library"
-        options={{
-          title: "Law library",
-          tabBarLabel: "Laws",
-          tabBarIcon: ({ color, size }): React.JSX.Element => (
-            <BookOpen color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="rights"
-        options={{
-          title: "Rights references",
-          tabBarLabel: "Rights",
-          tabBarIcon: ({ color, size }): React.JSX.Element => (
-            <Shield color={color} size={size} />
           ),
         }}
       />

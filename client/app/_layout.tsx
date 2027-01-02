@@ -21,16 +21,7 @@ export default function RootLayout(): React.JSX.Element {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="offense/[id]"
-              options={{ title: "Offense provisions" }}
-            />
-            <Stack.Screen
-              name="category/[id]"
-              options={{ title: "Browse offenses" }}
-            />
-            <Stack.Screen name="law/[id]" options={{ title: "Read the law" }} />
-            <Stack.Screen
-              name="provision/[id]"
-              options={{ title: "Original provision" }}
+              options={{ title: "Offense and penalty" }}
             />
           </Stack>
         </View>

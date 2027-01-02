@@ -20,6 +20,13 @@ export interface OffenseRow {
   source_version: string;
   verified_at: string;
   updated_at: string;
+  instant_fine_kes: number | null;
+  instant_fine_provision_id: string | null;
+  instant_fine_text: string | null;
+  instant_fine_source_url: string | null;
+  instant_fine_act: string | null;
+  instant_fine_section: string | null;
+  instant_fine_source_version: string | null;
 }
 
 export interface StatusRow {

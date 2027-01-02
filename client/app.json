@@ -23,7 +23,11 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "Sheria Check",
+      "shortName": "Sheria Check",
+      "themeColor": "#6B3A2A",
+      "backgroundColor": "#FAFAF8"
     },
     "plugins": [
       "expo-router",

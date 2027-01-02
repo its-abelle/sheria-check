@@ -1,0 +1,4 @@
+{
+  "_comment": "Official sources the weekly watch may fetch. Add an entry only once an authorized access route exists (see docs/CONTENT.md). Entry: id, url (official HTTPS), permission_reference (non-secret), approved_sha256 (hash of the lawyer-approved copy), format ('akn' or 'pdf'), enabled.",
+  "sources": []
+}

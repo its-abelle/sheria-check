@@ -1,3 +1,4 @@
+/** Full published offense record, as exported to content/offenses/<id>.json. */
 export interface Offense {
   id: string;
   name: string;
@@ -19,59 +20,30 @@ export interface Offense {
   source_version: string;
   verified_at: string;
   updated_at: string;
+  instant_fine_kes: number | null;
+  instant_fine_provision_id: string | null;
+  instant_fine_text: string | null;
+  instant_fine_source_url: string | null;
+  instant_fine_act: string | null;
+  instant_fine_section: string | null;
+  instant_fine_source_version: string | null;
 }
-export interface OffenseCategory {
+/** Search/list entry from content/index.json. */
+export interface OffenseSummary {
   id: string;
   name: string;
-  description: string;
-  icon: string;
-  count: number;
-}
-export interface ApiStatus {
-  data_version: string;
-  statutes_covered: string[];
-  last_updated: string | null;
-  total_offenses: number;
-}
-export interface LegalInstrument {
-  id: string;
-  title: string;
-  source_url: string;
-  version: string;
-  retrieved_at: string;
-  verified_at: string;
-  provision_count: number;
-}
-export interface LegalProvision {
-  id: string;
-  instrument_id: string;
-  number: string;
-  heading: string;
-  text: string;
-  topics: string[];
-  source_url: string;
-  verified_at: string;
-  instrument_title?: string;
-  source_version?: string;
-}
-export interface InstrumentDetail extends LegalInstrument {
-  provisions: LegalProvision[];
-}
-export interface JudgmentReference {
-  id: string;
+  aliases: string[];
+  category: string;
   citation: string;
-  court: string;
-  decision_date: string;
-  source_url: string;
-  verified_at: string;
+  instant_fine_kes: number | null;
+  common_rank: number | null;
 }
-export interface Pagination {
-  cursor: number;
-  limit: number;
-  has_more: boolean;
-  total?: number;
+export interface ContentIndex {
+  schema: 1;
+  content_version: string;
+  content_updated_at: string | null;
+  offenses: OffenseSummary[];
 }
-export interface ApiResponse<T> {
-  data: T;
-  pagination?: Pagination;
+export interface SourceCheck {
+  checked_at: string | null;
 }

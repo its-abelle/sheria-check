@@ -92,15 +92,24 @@ export async function publishContent(
         valid = valid && parent.rows.length === 1;
       }
       if (kind === "offenses") {
+        // A reviewed instant-fine amount is only shown with its published schedule provision.
+        const required = new Set<string>(
+          [
+            row.defining_provision_id,
+            row.penalty_provision_id,
+            row.instant_fine_provision_id,
+          ].filter((value: unknown): value is string => Boolean(value)),
+        );
         const provisions = await client.query(
           `SELECT p.id FROM legal_provisions p JOIN legal_instruments i ON i.id = p.instrument_id WHERE p.id = ANY($1::text[]) AND p.publication_status = 'published' AND i.publication_status = 'published'`,
-          [[row.defining_provision_id, row.penalty_provision_id]],
+          [[...required]],
         );
         valid =
           valid &&
           Boolean(row.defining_provision_id && row.penalty_provision_id) &&
-          provisions.rows.length ===
-            new Set([row.defining_provision_id, row.penalty_provision_id]).size;
+          (row.instant_fine_kes === null) ===
+            (row.instant_fine_provision_id === null) &&
+          provisions.rows.length === required.size;
       }
       if (!valid) {
         await client.query("ROLLBACK");

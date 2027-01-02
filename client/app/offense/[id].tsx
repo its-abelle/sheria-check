@@ -1,20 +1,23 @@
-import { Link, useLocalSearchParams } from "expo-router";
-import { Text, View, Pressable } from "react-native";
+import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { Text, Pressable } from "react-native";
 import { Page } from "../../src/components/Page";
 import { RequestState } from "../../src/components/RequestState";
 import { SourceLink } from "../../src/components/SourceLink";
-import { useOffenseDetail } from "../../src/hooks/useOffenses";
+import { FineSummary } from "../../src/components/FineSummary";
 import { useResource } from "../../src/hooks/useResource";
 import { useShare } from "../../src/hooks/useShare";
-import type { JudgmentReference } from "../../src/types";
+import { getOffenseById } from "../../src/services/api";
+import type { Offense } from "../../src/types";
 import { en } from "../../src/i18n/en";
 export default function OffenseDetailScreen(): React.JSX.Element {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
-  const resource = useOffenseDetail(id);
-  const offense = resource.offense;
-  const judgments = useResource<JudgmentReference[]>(
-    offense ? `/judgments?offense_id=${encodeURIComponent(id)}` : null,
+  const resource = useResource<Offense>(
+    `offense:${id}`,
+    (signal: AbortSignal): Promise<Offense> => getOffenseById(id, signal),
   );
+  const offense = resource.data;
+  const [expanded, setExpanded] = useState(false);
   const { share, message } = useShare();
   return (
     <Page>
@@ -29,79 +32,30 @@ export default function OffenseDetailScreen(): React.JSX.Element {
           </Text>
           <Text className="text-base text-primary-700">{offense.citation}</Text>
           <Text className="text-sm leading-6 text-gray-700">
-            Source version: {offense.source_version} · Checked{" "}
-            {new Date(offense.verified_at).toLocaleDateString("en-KE")}. Later
-            changes may apply.
+            {`Checked ${new Date(offense.verified_at).toLocaleDateString("en-KE")} · later changes may apply.`}
           </Text>
-          <Text
-            accessibilityRole="header"
-            className="text-xl font-semibold text-primary-900"
+          <FineSummary offense={offense} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={(): void => setExpanded((value: boolean): boolean => !value)}
+            className="min-h-12 justify-center"
           >
-            Offense provision
-          </Text>
-          <Text selectable className="text-base leading-8 text-primary-900">
-            {offense.defining_text}
-          </Text>
-          <Link
-            href={{
-              pathname: "/provision/[id]",
-              params: { id: offense.defining_provision_id },
-            }}
-            className="py-3 text-primary-600 underline"
-          >
-            Read defining provision in context →
-          </Link>
-          <Text
-            accessibilityRole="header"
-            className="text-xl font-semibold text-primary-900"
-          >
-            {en.penalties}
-          </Text>
-          <Text className="text-sm leading-6 text-primary-700">
-            {offense.penalty_act}, {offense.penalty_section} · Source version{" "}
-            {offense.penalty_source_version}
-          </Text>
-          <Text selectable className="text-base leading-8 text-primary-900">
-            {offense.penalty_text}
-          </Text>
-          <Text className="text-sm leading-6 text-primary-700">
-            {en.penaltyNotice}
-          </Text>
-          <SourceLink
-            url={offense.penalty_source_url}
-            label="Read official penalty provision"
-          />
-          <Text
-            accessibilityRole="header"
-            className="text-xl font-semibold text-primary-900"
-          >
-            Related judgments
-          </Text>
-          <Text className="text-sm leading-6 text-gray-700">
-            {en.casesNotice}
-          </Text>
-          <RequestState {...judgments} />
-          {judgments.data?.map((judgment): React.JSX.Element => (
-            <View
-              key={judgment.id}
-              className="border-b border-primary-100 py-3"
-            >
-              <Text className="text-base font-semibold text-primary-900">
-                {judgment.citation}
+            <Text className="text-base font-semibold text-primary-600 underline">
+              {expanded ? "Hide the offense wording" : "Show the offense wording"}
+            </Text>
+          </Pressable>
+          {expanded && (
+            <>
+              <Text selectable className="text-base leading-8 text-primary-900">
+                {offense.defining_text}
               </Text>
-              <Text className="text-sm text-gray-700">
-                {judgment.court} · {judgment.decision_date.slice(0, 10)}
-              </Text>
-              <SourceLink url={judgment.source_url} label="Read judgment" />
-            </View>
-          ))}
-          {!judgments.loading &&
-            !judgments.error &&
-            !judgments.data?.length && (
-              <Text className="text-base text-gray-700">
-                No verified judgment references are linked yet.
-              </Text>
-            )}
+              <SourceLink
+                url={offense.source_url}
+                label="Read the official offense provision"
+              />
+            </>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={(): void => {
@@ -118,10 +72,7 @@ export default function OffenseDetailScreen(): React.JSX.Element {
             </Text>
           </Pressable>
           {message && (
-            <Text
-              accessibilityRole="alert"
-              className="text-sm text-primary-800"
-            >
+            <Text accessibilityRole="alert" className="text-sm text-primary-800">
               {message}
             </Text>
           )}

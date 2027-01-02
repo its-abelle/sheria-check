@@ -1,48 +1,45 @@
-import { useCallback, useEffect, useState } from "react";
-import { fetchJSON } from "../services/api";
-import type { Pagination, ApiResponse } from "../types";
+import { useCallback, useEffect, useRef, useState } from "react";
 export interface Resource<T> {
   data: T | undefined;
-  pagination: Pagination | undefined;
   loading: boolean;
   error: string | null;
   retry: () => void;
 }
-export function useResource<T>(path: string | null): Resource<T> {
+/** Loads by key, aborts stale/unmounted requests and never shows a previous key's data. */
+export function useResource<T>(
+  key: string | null,
+  load: (signal: AbortSignal) => Promise<T>,
+): Resource<T> {
+  const loader = useRef(load);
+  loader.current = load;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
-    path: string | null;
+    key: string | null;
     data?: T;
-    pagination?: Pagination;
     loading: boolean;
     error: string | null;
-  }>({ path, loading: Boolean(path), error: null });
+  }>({ key, loading: Boolean(key), error: null });
   const retry = useCallback(
     (): void => setRevision((value: number): number => value + 1),
     [],
   );
   useEffect((): (() => void) => {
     const controller = new AbortController();
-    if (!path) {
-      setState({ path, loading: false, error: null });
+    if (!key) {
+      setState({ key, loading: false, error: null });
       return (): void => controller.abort();
     }
-    setState({ path, loading: true, error: null });
-    void fetchJSON<T>(path, controller.signal)
-      .then((result: ApiResponse<T>): void => {
+    setState({ key, loading: true, error: null });
+    loader
+      .current(controller.signal)
+      .then((data: T): void => {
         if (!controller.signal.aborted)
-          setState({
-            path,
-            data: result.data,
-            pagination: result.pagination,
-            loading: false,
-            error: null,
-          });
+          setState({ key, data, loading: false, error: null });
       })
       .catch((error: unknown): void => {
         if (!controller.signal.aborted)
           setState({
-            path,
+            key,
             loading: false,
             error:
               error instanceof Error
@@ -51,15 +48,8 @@ export function useResource<T>(path: string | null): Resource<T> {
           });
       });
     return (): void => controller.abort();
-  }, [path, revision]);
-  // Do not flash the previous route's record while the next effect starts.
-  return state.path === path
-    ? { ...state, data: state.data, pagination: state.pagination, retry }
-    : {
-        data: undefined,
-        pagination: undefined,
-        loading: Boolean(path),
-        error: null,
-        retry,
-      };
+  }, [key, revision]);
+  return state.key === key
+    ? { data: state.data, loading: state.loading, error: state.error, retry }
+    : { data: undefined, loading: Boolean(key), error: null, retry };
 }

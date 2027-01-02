@@ -1,15 +1,16 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text } from "react-native";
 import { Link } from "expo-router";
 import { Page } from "../../src/components/Page";
 import { SearchBar } from "../../src/components/SearchBar";
 import { OffenseCard } from "../../src/components/OffenseCard";
 import { RequestState } from "../../src/components/RequestState";
-import { useSearch } from "../../src/hooks/useSearch";
-import { useCategories } from "../../src/hooks/useOffenses";
+import { useOffenseSearch } from "../../src/hooks/useOffenseSearch";
 import { en } from "../../src/i18n/en";
+import type { OffenseSummary } from "../../src/types";
 export default function HomeScreen(): React.JSX.Element {
-  const search = useSearch();
-  const categories = useCategories();
+  const search = useOffenseSearch();
+  const { index } = search;
+  const ready = !index.loading && !index.error && index.data !== undefined;
   return (
     <Page>
       <Text
@@ -22,60 +23,57 @@ export default function HomeScreen(): React.JSX.Element {
       <SearchBar
         value={search.query}
         onChangeText={search.setQuery}
-        placeholder="Search an offense or legal term"
+        placeholder={en.searchPlaceholder}
       />
-      <Text className="text-sm leading-6 text-primary-700">{en.coverage}</Text>
-      {!search.query && (
-        <View className="flex-row flex-wrap gap-3">
-          {categories.categories.map((category): React.JSX.Element => (
-            <Link
-              key={category.id}
-              href={{ pathname: "/category/[id]", params: { id: category.id } }}
-              className="rounded-lg border border-primary-200 px-4 py-3 text-primary-700"
-            >
-              {category.name} ({category.count})
-            </Link>
-          ))}
-        </View>
-      )}
       <RequestState
-        loading={search.loading}
-        error={search.error}
-        retry={search.retry}
+        loading={index.loading}
+        error={index.error}
+        retry={index.retry}
       />
-      {!search.loading && !search.error && (
-        <Text className="text-sm text-gray-700">
-          {search.total} published result{search.total === 1 ? "" : "s"}
+      {ready && search.total === 0 && (
+        <Text className="text-base leading-7 text-primary-900">
+          {en.noOffenses}
         </Text>
       )}
-      {search.results.map((offense): React.JSX.Element => (
-        <OffenseCard key={offense.id} offense={offense} />
-      ))}
-      {!search.loading && !search.error && !search.results.length && (
-        <View className="gap-3 py-6">
-          <Text className="text-base leading-7 text-primary-900">
-            {en.noOffenses}
-          </Text>
-          <Link
-            href="/library"
-            className="py-3 font-semibold text-primary-600 underline"
+      {ready && !search.query.trim() && search.common.length > 0 && (
+        <View className="gap-3">
+          <Text
+            accessibilityRole="header"
+            className="text-xl font-semibold text-primary-900"
           >
-            Browse the law library →
-          </Link>
+            {en.commonHeading}
+          </Text>
+          <View className="flex-row flex-wrap gap-3">
+            {search.common.map(
+              (offense: OffenseSummary): React.JSX.Element => (
+                <Link
+                  key={offense.id}
+                  href={{ pathname: "/offense/[id]", params: { id: offense.id } }}
+                  accessibilityRole="link"
+                  className="min-h-12 rounded-lg border border-primary-200 bg-white px-4 py-3 text-base text-primary-700"
+                >
+                  {offense.name}
+                </Link>
+              ),
+            )}
+          </View>
         </View>
       )}
-      {search.hasMore && (
-        <Pressable
-          accessibilityRole="button"
-          disabled={search.loading}
-          onPress={search.loadMore}
-          className="min-h-12 justify-center rounded-lg bg-primary-500 px-5"
-        >
-          <Text className="text-center font-semibold text-white">
-            Load more offenses
+      {ready &&
+        search.results.map(
+          (offense: OffenseSummary): React.JSX.Element => (
+            <OffenseCard key={offense.id} offense={offense} />
+          ),
+        )}
+      {ready &&
+        search.total > 0 &&
+        search.query.trim() !== "" &&
+        search.results.length === 0 && (
+          <Text className="text-base leading-7 text-primary-900">
+            {en.noResults}
           </Text>
-        </Pressable>
-      )}
+        )}
+      <Text className="text-sm leading-6 text-primary-700">{en.coverage}</Text>
     </Page>
   );
 }

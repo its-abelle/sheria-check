@@ -23,6 +23,12 @@ jobs:
       - run: npm run export:web
         env:
           EXPO_NO_TELEMETRY: 1
+      - name: Check the PWA shell and approved content are in the web build
+        run: |
+          test -f dist/manifest.webmanifest
+          test -f dist/icons/icon-512.png
+          test -f dist/content/index.json
+          grep -q 'rel="manifest"' dist/index.html
       - run: npm run export:mobile
         env:
           EXPO_NO_TELEMETRY: 1

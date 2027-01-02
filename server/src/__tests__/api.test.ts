@@ -119,7 +119,7 @@ describe("Retired reporting and migrations", (): void => {
     expect(
       (await query("SELECT COUNT(*)::int AS count FROM _migrations")).rows[0]
         .count,
-    ).toBe(2);
+    ).toBe(3);
   });
 });
 describe("Publication and sources", (): void => {
@@ -300,6 +300,68 @@ describe("Publication and sources", (): void => {
     const result = await agent.get(`${API}/judgments?offense_id=${offense.id}`);
     expect(result.body.data).toHaveLength(1);
     expect(result.body.data[0]).not.toHaveProperty("summary");
+  });
+});
+describe("Instant fines", (): void => {
+  const fine = {
+    ...penalty,
+    id: "test-fine",
+    number: "3",
+    position: 3,
+    heading: "TEST ONLY instant fine schedule entry",
+    text: "TEST ONLY schedule entry, not Kenyan law.",
+    topics: [],
+  };
+  const finedOffense = {
+    ...offense,
+    id: "test-offense-fine",
+    instant_fine_kes: 500,
+    instant_fine_provision_id: fine.id,
+  };
+  async function importFixtures(
+    offenses: object[],
+  ): Promise<request.Response> {
+    return agent
+      .post(`${API}/admin/content/import`)
+      .set("Authorization", token)
+      .send({
+        instruments: [instrument, penaltyInstrument],
+        provisions: [definition, penalty, fine],
+        offenses,
+      });
+  }
+  async function publishParents(): Promise<void> {
+    for (const id of [instrument.id, penaltyInstrument.id])
+      expect((await publish("instruments", id)).status).toBe(200);
+    for (const id of [definition.id, penalty.id])
+      expect((await publish("provisions", id)).status).toBe(200);
+  }
+  it("rejects an amount without its schedule provision", async (): Promise<void> => {
+    const response = await importFixtures([
+      { ...finedOffense, instant_fine_provision_id: null },
+    ]);
+    expect(response.status).toBe(400);
+  });
+  it("refuses to publish an offense whose fine provision is unpublished", async (): Promise<void> => {
+    expect((await importFixtures([finedOffense])).status).toBe(201);
+    await publishParents();
+    expect((await publish("offenses", finedOffense.id)).status).toBe(409);
+  });
+  it("exposes the fine only when its provision is published, and hides the offense when withdrawn", async (): Promise<void> => {
+    expect((await publish("provisions", fine.id)).status).toBe(200);
+    expect((await publish("offenses", finedOffense.id)).status).toBe(200);
+    const result = await agent.get(`${API}/offenses/${finedOffense.id}`);
+    expect(result.status).toBe(200);
+    expect(result.body.data.instant_fine_kes).toBe(500);
+    expect(result.body.data.instant_fine_section).toBe("3");
+    expect(result.body.data.instant_fine_text).toBe(fine.text);
+    expect(result.body.data.instant_fine_source_url).toBe(fine.source_url);
+    expect((await publish("provisions", fine.id, "unpublish")).status).toBe(
+      200,
+    );
+    expect(
+      (await agent.get(`${API}/offenses/${finedOffense.id}`)).status,
+    ).toBe(404);
   });
 });
 describe("HTTP privacy and health", (): void => {

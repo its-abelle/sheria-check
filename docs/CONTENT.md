@@ -52,6 +52,13 @@ SHERIA_API_URL=https://your-domain.example/api/v1 python3 scripts/import_to_api.
 
 Set `SHERIA_ADMIN_TOKEN` separately in a protected environment. Seeds are idempotent upserts but **reimporting published content withdraws it**. Do not rerun a seed on every deploy. Content history preserves import and publication snapshots, not personal user activity.
 
+## Motorist app: instant fines, common stops and export
+
+- **Instant fines.** Import the Traffic (Minor Offences) Rules as their own instrument version, with each schedule entry as a version-specific provision. On an offense, set `instant_fine_kes` together with `instant_fine_provision_id` only where the schedule fixes the amount and the lawyer has approved it. The import rejects one without the other; publishing requires that provision and its instrument to be published. Without an amount, the app shows the penalty wording only.
+- **Common stops.** `server/data/common-offenses.json` lists offense IDs, in display order, for the home screen. Unpublished IDs are ignored.
+- **Export.** After publishing, run `npm --prefix server run export:content -- ../client/public/content`, review the diff and commit it. The export reads only the public view, refuses non-official source URLs or unverified records, and replaces the folder in one step (keeping `source-check.json`). Merging to `main` deploys it.
+- **Source watch.** `.github/workflows/source-watch.yml` runs `scripts/watch_sources.py` weekly. Add an entry to `server/data/watched-sources.json` (id, official URL, non-secret `permission_reference`, `approved_sha256` of the reviewed copy, `format`, `enabled`) only after an authorized access route exists. Unchanged sources update `source-check.json` ("sources last checked"); a change opens a PR with the fetched file in `server/data/watch/` for review and import by hand. The watch never imports, exports or publishes.
+
 ## Future features
 
 Plain-language explanations, translations and case summaries require qualified Kenyan legal review before public release. AI remains deferred until a reviewed corpus and a citation/accuracy evaluation exist. No API provider, embeddings or chatbot dependencies are introduced in this release.

@@ -26,7 +26,7 @@ export function SearchBar({
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        accessibilityLabel="Search legal information"
+        accessibilityLabel="Search traffic offenses"
       />
       {value.length > 0 && (
         <Pressable
